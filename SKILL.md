@@ -25,11 +25,17 @@ Use `PLANNER_GLOBAL_DIR` to configure the global directory; otherwise use `.plan
 
 Default selection rule: use `--minimal` for a single-file, one-symbol change; use `--quick` for a focused change touching a few files; use the full tree for multi-layer, risky, cross-team, migration, or dependency-heavy work. Explain the selected mode and its expected overhead before planning. Do not use the full workflow for exploratory questions, formatting-only changes, or straightforward edits with an obvious verification command.
 
+Default selection rule: use `--minimal` for a single-file, one-symbol change; use `--quick` for a focused change touching a few files; use the full tree for multi-layer, risky, cross-team, migration, or dependency-heavy work. Explain the selected mode and its expected overhead before planning. Do not use the full workflow for exploratory questions, formatting-only changes, or straightforward edits with an obvious verification command.
+
 Estimate cost before planning. If a limit would be exceeded, stop at `review_gate` with the reason and propose `--minimal`, `--quick`, narrower scope, or a staged plan. Never silently truncate a plan.
 
 ## Tool portability and fallbacks
 
 Map search, file editing, shell verification, and documentation lookup to available tools. Optional `/plan-eng-review` and `/investigate` commands may be used when available. If `/investigate` is unavailable, use this fallback: capture the failing command and complete output, inspect the target and declared dependency interfaces, reproduce with the smallest command, identify the root cause, make one focused correction, rerun verification, and record the result. Stop after two focused retries and mark the leaf failed if unresolved.
+
+### Host preflight
+
+Before creating a plan, identify the host agent and map these capabilities: repository search, file read/write, shell execution, Git status/commit, isolated worker or subprocess, and optional web/documentation lookup. If a required capability is unavailable, disclose the limitation and adapt the plan; never claim cross-host behavior was tested when it was only inferred. Use the compatibility checklist in `COMPATIBILITY.md`.
 
 ### Host preflight
 
@@ -52,14 +58,16 @@ Full plans use:
 ├── tasks.md             # Generated from state.json
 ├── state.json           # Canonical machine-readable source of truth
 ├── amendments.md
-├── nodes/
-│   ├── n0.md
-│   └── ...
-└── scripts/
-    └── validate_plan.py
+└── nodes/
+    ├── n0.md
+    └── ...
 ```
 
-`state.json` is canonical for IDs, hierarchy, statuses, dependencies, reads, writes, structured specs, verification, results, limits, and repository identity. `tree.md` and `tasks.md` are generated projections. Node files are human-readable projections of state entries; they are not an independent source of truth. Run `scripts/validate_plan.py --write` to regenerate projections and `scripts/validate_plan.py --check` before the review gate and before resume.
+Minimal plans contain only `.plans/<slug>/{contract.md,tasks.md,state.json}`. They have a flat structured task list, no DAG, no per-node files, no `tree.md`, and no copied validator. Do not escalate a minimal plan into a full tree without recording the mode change in `state.json`.
+
+`state.json` is canonical for IDs, hierarchy, statuses, dependencies, reads, writes, structured specs, verification, results, limits, and repository identity. `tree.md` and `tasks.md` are disposable generated projections. Node files are human-readable projections of state entries; they are not an independent source of truth. Never edit generated projections manually: after every state change, run the installed validator with `--write`, then run it with `--check` before the review gate and before resume.
+
+Use the validator from the installed skill rather than copying it into every plan. Set `PLANNER_VALIDATOR` to its path, or use the host-resolved path to `planner-skill/scripts/validate_plan.py`. If the skill installation is unavailable during resume, stop and record the missing validator rather than silently using an unknown version. A deliberate fallback may copy the exact validator and record its SHA-256 in `state.json`.
 
 ### `state.json` schema
 
@@ -72,6 +80,8 @@ Full plans use:
   "status": "planning | review_gate | executing | blocked | done",
   "contract_version": 1,
   "contract_sha256": "hex string",
+  "validator_path": "path or null",
+  "validator_sha256": "hex string or null",
   "base_commit": "git commit hash or null",
   "working_tree_dirty_at_plan": false,
   "git_execution_mode": "none | checkpoint | branch | worktree",
@@ -180,7 +190,7 @@ An atomic leaf is implementable and verifiable in one fresh context from the con
 
 ### 5. Machine validation and review gate
 
-Run `python3 scripts/validate_plan.py --check`. The validator must check schema/version, limits, IDs, parent/child consistency, dependency references, DAG cycles, `integration_node_id`, verify-kind consistency, structured specs, `reads`/`writes` conflicts, and exact generated `tree.md`/`tasks.md` projections. Fix all errors before setting `status` to `review_gate`.
+Run the installed validator with `--write`, then `--check`. The validator must check schema/version, limits, IDs, parent/child consistency, dependency references, DAG cycles, `integration_node_id`, verify-kind consistency, structured specs, `reads`/`writes` conflicts, and exact generated `tree.md`/`tasks.md` projections. Fix all errors before setting `status` to `review_gate`.
 
 The validator checks plan structure only; it is not a sandbox and does not make shell commands safe. The host agent remains responsible for command approval, filesystem permissions, secrets, network policy, and isolation.
 
@@ -196,6 +206,6 @@ Each fresh leaf worker receives the contract, goal, structured spec, current tar
 
 Run immediate verification after each leaf. Deferred checks run at their named checkpoint. On repeated failure, use the fallback investigation workflow, then mark the leaf `failed` and all transitive dependents `blocked` if unresolved. Record evidence and stop when architectural or user input is required.
 
-After a passing leaf, update canonical state, regenerate projections, and optionally checkpoint according to `git_execution_mode`. On resume, failed/stale nodes must be explicitly reopened; never silently skip them. Merge a subplan only after validating its namespaced IDs, rebasing its dependencies to the parent, importing its nodes/specs, and rerunning the parent validator.
+After a passing leaf, update canonical state, run the installed validator with `--write` then `--check`, and optionally checkpoint according to `git_execution_mode`. On resume, failed/stale nodes must be explicitly reopened; never silently skip them. Merge a subplan only after validating its namespaced IDs, rebasing its dependencies to the parent, importing its nodes/specs, and rerunning the parent validator.
 
 Only set `done` after the walking skeleton, all named integration checkpoints, and the mandatory terminal build/typecheck/config/test integration node pass.

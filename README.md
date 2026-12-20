@@ -18,17 +18,27 @@ A recursive planning workflow for complex software changes. It researches the re
 
 ## Installation
 
-Copy or clone this directory into the Gemini skills directory:
+Clone the repository, then place the skill folder in the host agent's configured skills directory. The planner is not tied to Gemini's directory layout.
 
 ```bash
 git clone https://github.com/odonald-gif/planner-skill.git \
-  ~/.gemini/config/skills/planner
+  planner-skill
 ```
 
-If the directory already exists, update it with:
+Examples of host layouts:
+
+```text
+Gemini CLI:  <configured Gemini skills directory>/planner/
+Claude Code: <configured Claude skills directory>/planner/
+Codex:       <configured Codex skills directory>/planner/
+```
+
+Copy the repository folder, or symlink it, into the selected host directory. Keep the repository checkout available because the validator is intentionally shared from its installed `scripts/` directory. Consult the host's current skill-discovery documentation for the exact directory and reload behavior.
+
+To update an existing checkout:
 
 ```bash
-git -C ~/.gemini/config/skills/planner pull
+git -C /path/to/planner-skill pull
 ```
 
 ## Usage
@@ -57,6 +67,7 @@ The planner writes artifacts under `.plans/<slug>/` by default. It stops at `rev
 - Use `--quick` for a focused change across a few files.
 - Use the full planner for migrations, multi-layer changes, risky interfaces, or work that benefits from resumability and review.
 - Do not use the planner for exploratory questions, formatting-only edits, or trivial changes where a direct edit and test are clearer.
+- In `--minimal` mode, expect only `contract.md`, `tasks.md`, and `state.json`; no DAG, node files, tree projection, or copied validator is created.
 
 ## Plan artifacts
 
@@ -70,14 +81,16 @@ The planner writes artifacts under `.plans/<slug>/` by default. It stops at `rev
 └── nodes/
 ```
 
-`state.json` is the source of truth. `tree.md` and `tasks.md` are generated projections. The contract is hashed in `state.json` so resumed execution can detect unauthorized changes.
+`state.json` is the source of truth. `tree.md` and `tasks.md` are disposable generated projections; never edit them manually. Full plans use the validator from the installed skill checkout rather than copying it into every plan. The contract and validator are hashed or recorded in `state.json` so resumed execution can detect unauthorized changes.
 
-Full plans include `scripts/validate_plan.py`. Run it from a plan directory with:
+Run the installed validator from a plan directory with:
 
 ```bash
-python3 scripts/validate_plan.py --check
-python3 scripts/validate_plan.py --write
+python3 /path/to/planner-skill/scripts/validate_plan.py --write .
+python3 /path/to/planner-skill/scripts/validate_plan.py --check .
 ```
+
+Set `PLANNER_VALIDATOR` to avoid repeating the path.
 
 The validator checks dependency references, cycles, structured specs, limits, read/write conflicts, and projection drift. Non-trivial plans also begin with a walking-skeleton checkpoint and finish with a full integration checkpoint.
 

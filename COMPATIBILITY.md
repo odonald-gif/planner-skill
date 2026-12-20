@@ -18,7 +18,7 @@ The table is a capability contract, not evidence that every host has been end-to
 
 1. Load `SKILL.md` without errors.
 2. Confirm the host can create only a plan artifact before approval.
-3. Run `python3 scripts/validate_plan.py --help`.
+3. Run the installed validator with `python3 /path/to/planner-skill/scripts/validate_plan.py --help`.
 4. Create a temporary two-node fixture and confirm the validator rejects a missing dependency and a cycle.
 5. Confirm `--minimal` produces no per-node tree requirement.
 6. Confirm the host pauses at `review_gate` and does not edit source before explicit approval.
@@ -29,4 +29,4 @@ Record the host name, version, date, capabilities, and results in the plan or re
 
 ## Current evidence
 
-The repository has automated tests for the local validator and static skill validation. It does not include live integrations with Gemini CLI, Claude Code, or Codex, so those environments remain unverified unless a maintainer records a completed smoke checklist.
+The repository has automated tests for the local validator, static skill validation, and compatibility documentation. It does not include live integrations with Gemini CLI, Claude Code, or Codex, so those environments remain unverified unless a maintainer records a completed smoke checklist.
