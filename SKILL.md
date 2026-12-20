@@ -23,11 +23,17 @@ Turn a software goal into a complete, verified, resumable implementation plan be
 
 Use `PLANNER_GLOBAL_DIR` to configure the global directory; otherwise use `.plans/`. Use `PLANNER_TOKEN_BUDGET` or the saved `limits.max_tokens` when a token budget is needed. If a goal fits one implementation leaf, say so and use the minimal shape; do not force ceremony for a trivial change.
 
+Default selection rule: use `--minimal` for a single-file, one-symbol change; use `--quick` for a focused change touching a few files; use the full tree for multi-layer, risky, cross-team, migration, or dependency-heavy work. Explain the selected mode and its expected overhead before planning. Do not use the full workflow for exploratory questions, formatting-only changes, or straightforward edits with an obvious verification command.
+
 Estimate cost before planning. If a limit would be exceeded, stop at `review_gate` with the reason and propose `--minimal`, `--quick`, narrower scope, or a staged plan. Never silently truncate a plan.
 
 ## Tool portability and fallbacks
 
 Map search, file editing, shell verification, and documentation lookup to available tools. Optional `/plan-eng-review` and `/investigate` commands may be used when available. If `/investigate` is unavailable, use this fallback: capture the failing command and complete output, inspect the target and declared dependency interfaces, reproduce with the smallest command, identify the root cause, make one focused correction, rerun verification, and record the result. Stop after two focused retries and mark the leaf failed if unresolved.
+
+### Host preflight
+
+Before creating a plan, identify the host agent and map these capabilities: repository search, file read/write, shell execution, Git status/commit, isolated worker or subprocess, and optional web/documentation lookup. If a required capability is unavailable, disclose the limitation and adapt the plan; never claim cross-host behavior was tested when it was only inferred. Use the compatibility checklist in `COMPATIBILITY.md`.
 
 ### Security boundary
 
@@ -175,6 +181,8 @@ An atomic leaf is implementable and verifiable in one fresh context from the con
 ### 5. Machine validation and review gate
 
 Run `python3 scripts/validate_plan.py --check`. The validator must check schema/version, limits, IDs, parent/child consistency, dependency references, DAG cycles, `integration_node_id`, verify-kind consistency, structured specs, `reads`/`writes` conflicts, and exact generated `tree.md`/`tasks.md` projections. Fix all errors before setting `status` to `review_gate`.
+
+The validator checks plan structure only; it is not a sandbox and does not make shell commands safe. The host agent remains responsible for command approval, filesystem permissions, secrets, network policy, and isolation.
 
 Present counts, cost estimate, deferred checks, vertical-slice status, open questions, flagged gaps, and links to the contract/tree/tasks. Stop for explicit approval.
 

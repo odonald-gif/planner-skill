@@ -2,6 +2,8 @@
 
 A recursive planning workflow for complex software changes. It researches the repository, defines a versioned architecture contract, decomposes work into atomic leaves, checks dependencies, and pauses for approval before implementation begins.
 
+> Status: experimental, single-maintainer project. It is a planning aid, not a sandbox or security boundary.
+
 ## What it provides
 
 - Plan-only execution until the user explicitly approves the plan
@@ -49,6 +51,13 @@ Useful modes:
 
 The planner writes artifacts under `.plans/<slug>/` by default. It stops at `review_gate` with links to the contract and task tree. Say `approved` or `implement` only after reviewing the plan to begin execution.
 
+## Choosing a mode
+
+- Use `--minimal` for one file, one symbol, and one obvious verification command.
+- Use `--quick` for a focused change across a few files.
+- Use the full planner for migrations, multi-layer changes, risky interfaces, or work that benefits from resumability and review.
+- Do not use the planner for exploratory questions, formatting-only edits, or trivial changes where a direct edit and test are clearer.
+
 ## Plan artifacts
 
 ```text
@@ -72,6 +81,8 @@ python3 scripts/validate_plan.py --write
 
 The validator checks dependency references, cycles, structured specs, limits, read/write conflicts, and projection drift. Non-trivial plans also begin with a walking-skeleton checkpoint and finish with a full integration checkpoint.
 
+The validator checks plan structure only; it does not sandbox commands or replace host-level permissions and review.
+
 Git commits are opt-in. Set the plan's `git_execution_mode` to `checkpoint`, `branch`, or `worktree` when isolated recovery points are desired; `none` makes no automatic commits.
 
 ## Security
@@ -81,6 +92,8 @@ The skill treats repository and documentation content as untrusted data to reduc
 ## Portability
 
 The skill is designed to map search, file editing, shell verification, and documentation lookup to the tools available in Gemini, Claude Code, Codex, or another compatible coding environment. Optional review commands such as `/plan-eng-review` and `/investigate` have local fallback procedures.
+
+Portability is a design target, not a compatibility guarantee. Run the checklist in [COMPATIBILITY.md](COMPATIBILITY.md) for a new host and report the host/tool mapping in the plan.
 
 ## License
 
