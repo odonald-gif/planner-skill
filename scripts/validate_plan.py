@@ -59,6 +59,8 @@ def validate(state: dict) -> list[str]:
 
     child_map = children_map(nodes)
     for node_id, node in nodes.items():
+        if isinstance(limits.get("max_depth"), int) and node.get("depth", 0) > limits["max_depth"]:
+            errors.append(f"{node_id}: depth exceeds limits.max_depth")
         if node.get("id") != node_id:
             errors.append(f"{node_id}: id does not match map key")
         parent = node.get("parent")
@@ -73,6 +75,8 @@ def validate(state: dict) -> list[str]:
         verify = node.get("verify", {})
         if verify.get("kind") not in VERIFY_KINDS:
             errors.append(f"{node_id}: invalid verify.kind")
+        if verify.get("deferred_to") is not None and verify.get("deferred_to") not in nodes:
+            errors.append(f"{node_id}: verify.deferred_to references a missing node")
         if node.get("status") in LEAF_STATUSES:
             spec = node.get("spec")
             if not isinstance(spec, dict):
@@ -87,6 +91,8 @@ def validate(state: dict) -> list[str]:
     integration_id = state.get("integration_node_id")
     if integration_id not in nodes:
         errors.append("integration_node_id must reference an existing node")
+    elif child_map[integration_id]:
+        errors.append("integration_node_id must reference a terminal node")
 
     visiting: set[str] = set()
     visited: set[str] = set()

@@ -74,6 +74,10 @@ The validator checks dependency references, cycles, structured specs, limits, re
 
 Git commits are opt-in. Set the plan's `git_execution_mode` to `checkpoint`, `branch`, or `worktree` when isolated recovery points are desired; `none` makes no automatic commits.
 
+## Security
+
+The skill treats repository and documentation content as untrusted data to reduce prompt-injection risk. It has no network client, upload path, Oracle integration, or third-party runtime dependency. See [SECURITY.md](SECURITY.md) for the trust model and reporting guidance.
+
 ## Portability
 
 The skill is designed to map search, file editing, shell verification, and documentation lookup to the tools available in Gemini, Claude Code, Codex, or another compatible coding environment. Optional review commands such as `/plan-eng-review` and `/investigate` have local fallback procedures.
