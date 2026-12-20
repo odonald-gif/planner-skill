@@ -10,7 +10,7 @@ ROOT = Path(__file__).parent.parent
 
 class CompatibilityDocumentationTests(unittest.TestCase):
     def test_required_documents_exist(self):
-        for name in ("SKILL.md", "README.md", "SECURITY.md", "COMPATIBILITY.md"):
+        for name in ("SKILL.md", "README.md", "SECURITY.md", "COMPATIBILITY.md", "PROTOCOL.md", "BENCHMARK.md", "schema/state.schema.json", "adapters/README.md", "examples/full-plan/state.json"):
             self.assertTrue((ROOT / name).is_file(), name)
 
     def test_skill_declares_preflight_and_non_sandbox_boundary(self):

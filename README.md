@@ -15,6 +15,7 @@ A recursive planning workflow for complex software changes. It researches the re
 - Machine validation of the DAG and generated projections
 - Vertical-slice and named integration checkpoints
 - Quick, minimal, default, deep, resume, and subplan modes
+- Host-neutral protocol, schema, adapters, examples, and benchmark rubric
 
 ## Installation
 
@@ -95,6 +96,14 @@ Set `PLANNER_VALIDATOR` to avoid repeating the path.
 The validator checks dependency references, cycles, structured specs, limits, read/write conflicts, and projection drift. Non-trivial plans also begin with a walking-skeleton checkpoint and finish with a full integration checkpoint.
 
 The validator checks plan structure only; it does not sandbox commands or replace host-level permissions and review.
+
+## Integration surface
+
+- [PROTOCOL.md](PROTOCOL.md) — host-neutral lifecycle and invariants
+- [schema/state.schema.json](schema/state.schema.json) — machine-readable state contract
+- [adapters/](adapters/) — Gemini, Claude Code, and Codex adapter prompts
+- [examples/full-plan/](examples/full-plan/) — validator-compatible fixture
+- [BENCHMARK.md](BENCHMARK.md) — reproducible comparison rubric
 
 Git commits are opt-in. Set the plan's `git_execution_mode` to `checkpoint`, `branch`, or `worktree` when isolated recovery points are desired; `none` makes no automatic commits.
 

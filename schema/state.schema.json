@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/odonald-gif/planner-skill/blob/main/schema/state.schema.json",
+  "title": "Planner State",
+  "type": "object",
+  "required": ["schema_version", "goal", "limits", "status", "contract_version", "contract_sha256", "nodes", "leaf_ids", "integration_node_id"],
+  "properties": {
+    "schema_version": {"const": 3},
+    "goal": {"type": "string"},
+    "plan_dir": {"type": "string"},
+    "limits": {
+      "type": "object",
+      "required": ["max_depth", "max_nodes", "max_leaves"],
+      "properties": {
+        "max_depth": {"type": "integer", "minimum": 1},
+        "max_nodes": {"type": "integer", "minimum": 1},
+        "max_leaves": {"type": "integer", "minimum": 1},
+        "max_tokens": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": true
+    },
+    "status": {"enum": ["planning", "review_gate", "executing", "blocked", "done"]},
+    "contract_version": {"type": "integer", "minimum": 1},
+    "contract_sha256": {"type": ["string", "null"]},
+    "validator_path": {"type": ["string", "null"]},
+    "validator_sha256": {"type": ["string", "null"]},
+    "base_commit": {"type": ["string", "null"]},
+    "working_tree_dirty_at_plan": {"type": "boolean"},
+    "git_execution_mode": {"enum": ["none", "checkpoint", "branch", "worktree"]},
+    "queue": {"type": "array", "items": {"type": "string"}},
+    "leaf_ids": {"type": "array", "items": {"type": "string"}},
+    "integration_node_id": {"type": ["string", "null"]},
+    "nodes": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/node"}
+    }
+  },
+  "$defs": {
+    "spec": {
+      "type": "object",
+      "required": ["inputs", "outputs", "interfaces", "steps", "edge_cases", "definition_of_done"],
+      "properties": {
+        "inputs": {"type": "array"},
+        "outputs": {"type": "array"},
+        "interfaces": {"type": "array"},
+        "steps": {"type": "array"},
+        "edge_cases": {"type": "array"},
+        "definition_of_done": {"type": "array"}
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "title", "depth", "parent", "children", "status", "depends_on", "reads", "writes", "verify"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "depth": {"type": "integer", "minimum": 0},
+        "parent": {"type": ["string", "null"]},
+        "children": {"type": "array", "items": {"type": "string"}},
+        "status": {"enum": ["open", "split", "atomic", "ready", "done", "failed", "blocked", "stale"]},
+        "file": {"type": ["string", "null"]},
+        "symbol": {"type": "string"},
+        "reads": {"type": "array", "items": {"type": "string"}},
+        "writes": {"type": "array", "items": {"type": "string"}},
+        "depends_on": {"type": "array", "items": {"type": "string"}},
+        "spec": {"anyOf": [{"$ref": "#/$defs/spec"}, {"type": "null"}]},
+        "verify": {
+          "type": "object",
+          "required": ["kind", "cmd"],
+          "properties": {
+            "kind": {"enum": ["command", "lint", "typecheck", "test", "file-exists", "manual"]},
+            "cmd": {"type": "string"},
+            "deferred_to": {"type": ["string", "null"]}
+          }
+        }
+      }
+    }
+  }
+}
