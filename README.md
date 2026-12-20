@@ -10,8 +10,9 @@ A recursive planning workflow for complex software changes. It researches the re
 - Atomic implementation leaves with explicit interfaces and verification
 - DAG dependencies, blocked/stale states, and failure recovery
 - Fresh-context worker inputs for safer isolated implementation
-- Git checkpoints and a mandatory final integration check
-- Quick, default, deep, resume, and subplan modes
+- Machine validation of the DAG and generated projections
+- Vertical-slice and named integration checkpoints
+- Quick, minimal, default, deep, resume, and subplan modes
 
 ## Installation
 
@@ -40,6 +41,7 @@ Useful modes:
 
 ```text
 /planner --quick Improve the login error messages
+/planner --minimal Rename a single configuration key
 /planner --deep Migrate the billing system to a new provider
 /planner resume .plans/billing-migration-20261220-1400
 /planner subplan .plans/billing-migration-20261220-1400 n3
@@ -60,6 +62,17 @@ The planner writes artifacts under `.plans/<slug>/` by default. It stops at `rev
 ```
 
 `state.json` is the source of truth. `tree.md` and `tasks.md` are generated projections. The contract is hashed in `state.json` so resumed execution can detect unauthorized changes.
+
+Full plans include `scripts/validate_plan.py`. Run it from a plan directory with:
+
+```bash
+python3 scripts/validate_plan.py --check
+python3 scripts/validate_plan.py --write
+```
+
+The validator checks dependency references, cycles, structured specs, limits, read/write conflicts, and projection drift. Non-trivial plans also begin with a walking-skeleton checkpoint and finish with a full integration checkpoint.
+
+Git commits are opt-in. Set the plan's `git_execution_mode` to `checkpoint`, `branch`, or `worktree` when isolated recovery points are desired; `none` makes no automatic commits.
 
 ## Portability
 
