@@ -41,6 +41,7 @@ The host must provide or emulate repository search, file reads/writes, shell ver
 - Generated projections are never hand-edited.
 - A task cannot run before its dependencies pass.
 - A failed task blocks its transitive dependents.
+- Leaves with an un-ordered read/write or write/write path overlap cannot run in parallel; transitive dependencies count as ordering.
 - Contract changes are versioned and require the appropriate re-approval.
 - Repository drift is checked against `base_commit` before resume or execution.
 - The final integration checkpoint must pass before the plan is complete.

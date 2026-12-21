@@ -33,6 +33,30 @@ def children_map(nodes: dict) -> dict[str, list[str]]:
     return result
 
 
+def dependency_ancestors(
+    nodes: dict,
+    node_id: str,
+    memo: dict[str, set[str]] | None = None,
+    visiting: set[str] | None = None,
+) -> set[str]:
+    """Return all direct and transitive dependencies for a node."""
+    memo = memo if memo is not None else {}
+    if node_id in memo:
+        return memo[node_id]
+    visiting = visiting if visiting is not None else set()
+    if node_id in visiting:
+        return set()
+    visiting.add(node_id)
+    ancestors: set[str] = set()
+    for dependency in nodes[node_id].get("depends_on", []):
+        if dependency in nodes:
+            ancestors.add(dependency)
+            ancestors.update(dependency_ancestors(nodes, dependency, memo, visiting))
+    visiting.remove(node_id)
+    memo[node_id] = ancestors
+    return ancestors
+
+
 def validate(state: dict) -> list[str]:
     errors: list[str] = []
     if state.get("schema_version") != 3:
@@ -114,16 +138,20 @@ def validate(state: dict) -> list[str]:
         visit(node_id)
 
     leaf_nodes = [nodes[node_id] for node_id in leaves]
+    ancestors = {node_id: dependency_ancestors(nodes, node_id) for node_id in nodes}
     for index, left in enumerate(leaf_nodes):
         left_writes = set(left.get("writes", [])) | ({left["file"]} if left.get("file") else set())
         left_reads = set(left.get("reads", []))
         for right in leaf_nodes[index + 1 :]:
             right_writes = set(right.get("writes", [])) | ({right["file"]} if right.get("file") else set())
             right_reads = set(right.get("reads", []))
-            if left_writes & (right_writes | right_reads) and right_writes & (left_reads | left_writes):
-                # This is an informational conflict; dependency order may make it safe.
-                if right["id"] not in left.get("depends_on", []) and left["id"] not in right.get("depends_on", []):
-                    errors.append(f"write/read conflict without dependency: {left['id']} and {right['id']}")
+            conflict = bool(
+                left_writes & (right_writes | right_reads)
+                or right_writes & (left_reads | left_writes)
+            )
+            ordered = right["id"] in ancestors[left["id"]] or left["id"] in ancestors[right["id"]]
+            if conflict and not ordered:
+                errors.append(f"write/read conflict without dependency: {left['id']} and {right['id']}")
 
     return sorted(set(errors))
 

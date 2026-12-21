@@ -62,6 +62,20 @@ class ValidatorTests(unittest.TestCase):
                 sys.argv = old_argv
             self.assertEqual(result, 1)
 
+    def test_unordered_write_read_conflict_is_rejected(self):
+        state = sample_state()
+        state["nodes"]["n2"]["reads"] = ["src/a.py"]
+        state["nodes"]["n2"]["depends_on"] = []
+        errors = validate_plan.validate(state)
+        self.assertTrue(any("n1 and n2" in error for error in errors))
+
+    def test_transitive_dependency_makes_overlap_ordered(self):
+        state = sample_state()
+        state["nodes"]["n1"]["writes"] = ["shared.txt"]
+        state["nodes"]["n2"]["writes"] = ["shared.txt"]
+        state["nodes"]["n2"]["depends_on"] = ["n1"]
+        self.assertFalse(any("n1 and n2" in error for error in validate_plan.validate(state)))
+
 
 if __name__ == "__main__":
     unittest.main()

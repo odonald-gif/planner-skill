@@ -25,17 +25,11 @@ Use `PLANNER_GLOBAL_DIR` to configure the global directory; otherwise use `.plan
 
 Default selection rule: use `--minimal` for a single-file, one-symbol change; use `--quick` for a focused change touching a few files; use the full tree for multi-layer, risky, cross-team, migration, or dependency-heavy work. Explain the selected mode and its expected overhead before planning. Do not use the full workflow for exploratory questions, formatting-only changes, or straightforward edits with an obvious verification command.
 
-Default selection rule: use `--minimal` for a single-file, one-symbol change; use `--quick` for a focused change touching a few files; use the full tree for multi-layer, risky, cross-team, migration, or dependency-heavy work. Explain the selected mode and its expected overhead before planning. Do not use the full workflow for exploratory questions, formatting-only changes, or straightforward edits with an obvious verification command.
-
 Estimate cost before planning. If a limit would be exceeded, stop at `review_gate` with the reason and propose `--minimal`, `--quick`, narrower scope, or a staged plan. Never silently truncate a plan.
 
 ## Tool portability and fallbacks
 
 Map search, file editing, shell verification, and documentation lookup to available tools. Optional `/plan-eng-review` and `/investigate` commands may be used when available. If `/investigate` is unavailable, use this fallback: capture the failing command and complete output, inspect the target and declared dependency interfaces, reproduce with the smallest command, identify the root cause, make one focused correction, rerun verification, and record the result. Stop after two focused retries and mark the leaf failed if unresolved.
-
-### Host preflight
-
-Before creating a plan, identify the host agent and map these capabilities: repository search, file read/write, shell execution, Git status/commit, isolated worker or subprocess, and optional web/documentation lookup. If a required capability is unavailable, disclose the limitation and adapt the plan; never claim cross-host behavior was tested when it was only inferred. Use the compatibility checklist in `COMPATIBILITY.md`.
 
 ### Host preflight
 
@@ -126,7 +120,7 @@ Use the validator from the installed skill rather than copying it into every pla
 
 Allowed verification kinds are exactly `command`, `lint`, `typecheck`, `test`, `file-exists`, and `manual`. `deferred_to` is required when the leaf cannot pass in its intermediate DAG state. `integration_node_id` must point to a real terminal integration node. `max_leaves` and `max_tokens` are enforced, not advisory.
 
-For conflict checks, `writes` is the writable set and `reads` is the read/interface set. Two leaves may run in parallel only when their dependency order is satisfied and neither writes a path read or written by the other; a leaf’s target `file` is implicitly included in `writes`.
+For conflict checks, `writes` is the writable set and `reads` is the read/interface set. Two leaves may run in parallel only when they have no dependency relationship and neither writes a path read or written by the other; a leaf’s target `file` is implicitly included in `writes`. A transitive dependency counts as a dependency relationship. The validator treats an un-ordered read/write or write/write overlap as an error.
 
 ### Node file shape
 
