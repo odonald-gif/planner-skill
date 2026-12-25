@@ -3,9 +3,21 @@
   "$id": "https://github.com/odonald-gif/planner-skill/blob/main/schema/state.schema.json",
   "title": "Planner State",
   "type": "object",
-  "required": ["schema_version", "goal", "limits", "status", "contract_version", "contract_sha256", "nodes", "leaf_ids", "integration_node_id"],
+  "required": [
+    "schema_version",
+    "mode",
+    "goal",
+    "limits",
+    "status",
+    "contract_version",
+    "contract_sha256",
+    "nodes",
+    "leaf_ids",
+    "integration_node_id"
+  ],
   "properties": {
-    "schema_version": {"const": 3},
+    "schema_version": {"const": 4},
+    "mode": {"enum": ["full", "minimal", "quick", "deep"]},
     "goal": {"type": "string"},
     "plan_dir": {"type": "string"},
     "limits": {
@@ -22,14 +34,38 @@
     "status": {"enum": ["planning", "review_gate", "executing", "blocked", "done"]},
     "contract_version": {"type": "integer", "minimum": 1},
     "contract_sha256": {"type": ["string", "null"]},
-    "validator_path": {"type": ["string", "null"]},
-    "validator_sha256": {"type": ["string", "null"]},
+    "validator_path": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "anyOf": [
+              {"pattern": "^(/|\\\\)"},
+              {"pattern": "^[A-Za-z]:"},
+              {"pattern": "(^|[/\\\\])\\.\\.([/\\\\]|$)"}
+            ]
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "validator_sha256": {
+      "anyOf": [
+        {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    },
     "base_commit": {"type": ["string", "null"]},
     "working_tree_dirty_at_plan": {"type": "boolean"},
     "git_execution_mode": {"enum": ["none", "checkpoint", "branch", "worktree"]},
     "queue": {"type": "array", "items": {"type": "string"}},
     "leaf_ids": {"type": "array", "items": {"type": "string"}},
     "integration_node_id": {"type": ["string", "null"]},
+    "decisions": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/decision_register_entry"}
+    },
     "nodes": {
       "type": "object",
       "additionalProperties": {"$ref": "#/$defs/node"}
@@ -48,11 +84,69 @@
         "definition_of_done": {"type": "array"}
       }
     },
+    "verify": {
+      "type": "object",
+      "required": ["kind", "cmd"],
+      "properties": {
+        "kind": {"enum": ["command", "lint", "typecheck", "test", "file-exists", "manual"]},
+        "cmd": {"type": "string"},
+        "deferred_to": {"type": ["string", "null"]},
+        "evidence_mode": {"enum": ["executable", "manual", "external", "deferred"]},
+        "evidence_class": {
+          "enum": ["execution_result", "content_check", "file_existence", "manual_review", "external_attestation"]
+        },
+        "required_fields": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
+        "existence_only_ok": {"type": "boolean"},
+        "rationale": {"type": "string"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["outcome", "fields"],
+      "properties": {
+        "outcome": {"enum": ["PASS", "FAIL", "UNVERIFIED"]},
+        "exit_status": {"type": ["integer", "null"]},
+        "checked_at": {"type": ["string", "null"]},
+        "command": {"type": ["string", "null"]},
+        "fields": {"type": "object"},
+        "notes": {"type": "string"}
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": ["state", "reason", "blocks"],
+      "properties": {
+        "state": {"enum": ["NONE", "WAIVED", "AWAITING_USER_DECISION"]},
+        "reason": {"type": "string"},
+        "blocks": {"type": "array", "items": {"type": "string"}},
+        "recorded_by": {"type": "string"},
+        "recorded_at": {"type": ["string", "null"]},
+        "resolution": {"type": ["string", "null"]}
+      }
+    },
+    "decision_register_entry": {
+      "type": "object",
+      "required": ["id", "state", "summary", "blocks"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "state": {"enum": ["AWAITING_USER_DECISION", "WAIVED", "RESOLVED"]},
+        "summary": {"type": "string", "minLength": 1},
+        "blocks": {"type": "array", "items": {"type": "string"}},
+        "recorded_at": {"type": ["string", "null"]}
+      }
+    },
     "node": {
       "type": "object",
       "required": ["id", "title", "depth", "parent", "children", "status", "depends_on", "reads", "writes", "verify"],
       "properties": {
-        "id": {"type": "string"},
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "not": {"pattern": "\\.\\."}
+        },
         "title": {"type": "string"},
         "depth": {"type": "integer", "minimum": 0},
         "parent": {"type": ["string", "null"]},
@@ -63,14 +157,33 @@
         "reads": {"type": "array", "items": {"type": "string"}},
         "writes": {"type": "array", "items": {"type": "string"}},
         "depends_on": {"type": "array", "items": {"type": "string"}},
+        "research": {"type": "string"},
         "spec": {"anyOf": [{"$ref": "#/$defs/spec"}, {"type": "null"}]},
-        "verify": {
-          "type": "object",
-          "required": ["kind", "cmd"],
-          "properties": {
-            "kind": {"enum": ["command", "lint", "typecheck", "test", "file-exists", "manual"]},
-            "cmd": {"type": "string"},
-            "deferred_to": {"type": ["string", "null"]}
+        "verify": {"$ref": "#/$defs/verify"},
+        "evidence": {"anyOf": [{"$ref": "#/$defs/evidence"}, {"type": "null"}]},
+        "decision": {"anyOf": [{"$ref": "#/$defs/decision"}, {"type": "null"}]},
+        "result": {"type": "string"},
+        "attempts": {"type": "integer", "minimum": 0}
+      },
+      "if": {
+        "properties": {
+          "status": {"enum": ["atomic", "ready", "done", "failed", "blocked", "stale"]}
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["spec"],
+        "properties": {
+          "spec": {"$ref": "#/$defs/spec"},
+          "verify": {
+            "required": ["kind", "cmd", "evidence_mode", "evidence_class", "required_fields"],
+            "properties": {
+              "required_fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string", "minLength": 1}
+              }
+            }
           }
         }
       }

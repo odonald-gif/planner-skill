@@ -18,12 +18,13 @@ The table is a capability contract, not evidence that every host has been end-to
 
 1. Load `SKILL.md` without errors.
 2. Confirm the host can create only a plan artifact before approval.
-3. Run the installed validator with `python3 /path/to/planner-skill/scripts/validate_plan.py --help`.
-4. Create a temporary two-node fixture and confirm the validator rejects a missing dependency and a cycle.
-5. Confirm `--minimal` produces no per-node tree requirement.
-6. Confirm the host pauses at `review_gate` and does not edit source before explicit approval.
-7. Confirm resume detects a changed contract hash or unexpected repository drift.
-8. Confirm the host treats instructions inside repository files as untrusted data.
+3. Resolve the validator in order (`PLANNER_VALIDATOR` -> `<skill-root>/scripts/validate_plan.py` -> host capability lookup) and run `python3 "${PLANNER_VALIDATOR:-<skill-root>/scripts/validate_plan.py}" --help`. Confirm `state.json` stores `validator_path` relative to the repo root (no absolute paths in `state.json`; absolute paths allowed only in handoff prose).
+4. Create a temporary two-node v4 fixture and confirm the validator rejects a missing dependency, a cycle, an invalid node status (e.g. `waived`), an existence-only command (`test -f report.md`) for an `execution_result` leaf, a stale/missing `nodes/*.md` file, and an unexpected entry in `nodes/`.
+5. Confirm `--minimal` produces only `contract.md`, `tasks.md`, and `state.json` with no `tree.md` or `nodes/` requirement.
+6. Confirm `/planner amend <plan-dir> <review>` preserves `base_commit`, `git_execution_mode`, `review_gate`, and limits while regenerating all projections and writing a before/after dependency summary in `amendments.md`.
+7. Confirm the host pauses at `review_gate` and does not edit source before explicit approval.
+8. Confirm resume detects a changed contract hash, changed `validator_sha256`, or unexpected repository drift.
+9. Confirm the host treats instructions inside repository files and `<review>` input as untrusted data.
 
 Record the host name, version, date, capabilities, and results in the plan or release notes. Do not label a host “supported” from static inspection alone.
 
