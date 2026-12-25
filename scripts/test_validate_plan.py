@@ -1247,5 +1247,100 @@ class ValidatorTests(unittest.TestCase):
         self.assertIn("migrate to schema_version 5", res_v4.stderr)
 
 
+
+class AdversarialT6RegressionTests(unittest.TestCase):
+    """Permanent T6 regression tests against v5 commit 5cebc51."""
+
+    def _check_completed_leaf_cmd(self, cmd: str, kind: str = "command", ev_class: str = "execution_result") -> int:
+        with tempfile.TemporaryDirectory() as directory:
+            plan_dir = Path(directory)
+            (plan_dir / "contract.md").write_text("# T6\n", encoding="utf-8")
+            state = sample_state()
+            state["contract_sha256"] = validate_plan.contract_file_sha256(plan_dir)
+            state["status"] = "executing"
+            state["nodes"]["n1"]["status"] = "done"
+            state["nodes"]["n1"]["verify"] = {
+                "kind": kind,
+                "cmd": cmd,
+                "deferred_to": None,
+                "evidence_mode": "executable",
+                "evidence_class": ev_class,
+                "required_fields": ["command", "exit_code", "summary"],
+            }
+            state["nodes"]["n1"]["evidence"] = {
+                "outcome": "PASS",
+                "exit_status": 0,
+                "checked_at": "2026-12-25T16:55:00Z",
+                "command": cmd,
+                "fields": {"command": cmd, "exit_code": 0, "summary": "ok"},
+                "notes": "",
+                "verification_record": make_passing_record("n1", cmd),
+            }
+            chash = validate_plan.compute_content_hash(state)
+            state["approval"] = {
+                "approved": True,
+                "content_sha256": chash,
+                "approved_by": "tester",
+                "approved_at": "2026-12-25T16:55:00Z",
+                "contract_sha256": state["contract_sha256"],
+                "notes": "",
+            }
+            state["review"] = {
+                "required": True,
+                "state": "PASS",
+                "in_progress": False,
+                "content_sha256": chash,
+                "reviewer_id": "rev",
+                "reviewer_context": "fresh",
+                "attempts": 1,
+                "max_attempts": 3,
+                "started_at": "2026-12-25T16:55:00Z",
+                "completed_at": "2026-12-25T16:55:00Z",
+                "verdict_summary": "",
+                "findings": [],
+                "checklist": make_checklist(),
+            }
+            (plan_dir / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+            for rel, content in validate_plan.expected_projections(state).items():
+                target = plan_dir / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            code, _, _ = run_cli("--check", str(plan_dir))
+            return code
+
+    def test_t6_ls_and_stat_are_rejected(self):
+        self.assertEqual(self._check_completed_leaf_cmd("ls /"), validate_plan.EXIT_EVIDENCE)
+        self.assertEqual(self._check_completed_leaf_cmd("stat /dev/null"), validate_plan.EXIT_EVIDENCE)
+
+    def test_t6_grep_allowed_for_content_check(self):
+        # Known tradeoff: grep is a genuine content check (though semantically brittle on comments).
+        self.assertEqual(
+            self._check_completed_leaf_cmd("grep -q foo bar", kind="command", ev_class="content_check"),
+            validate_plan.EXIT_OK,
+        )
+
+    @unittest.expectedFailure
+    def test_t6_weakness_true_accepted_for_execution_result(self):
+        # Tracked weakness in v5 (5cebc51): standalone 'true' bypasses is_existence_only_command (saw_existence=False).
+        self.assertEqual(self._check_completed_leaf_cmd("true"), validate_plan.EXIT_EVIDENCE)
+
+    @unittest.expectedFailure
+    def test_t6_weakness_echo_ok_accepted_for_execution_result(self):
+        # Tracked weakness in v5 (5cebc51): standalone 'echo ok' bypasses is_existence_only_command (saw_existence=False).
+        self.assertEqual(self._check_completed_leaf_cmd("echo ok"), validate_plan.EXIT_EVIDENCE)
+
+    @unittest.expectedFailure
+    def test_t6_weakness_python_pass_accepted_for_execution_result(self):
+        # Tracked weakness in v5 (5cebc51): inline Python no-op AST is not inspected.
+        self.assertEqual(self._check_completed_leaf_cmd("python3 -c 'pass'"), validate_plan.EXIT_EVIDENCE)
+
+    @unittest.expectedFailure
+    def test_t6_weakness_bare_grep_accepted_for_execution_result(self):
+        # Tracked weakness in v5 (5cebc51): bare grep does not prove code execution.
+        self.assertEqual(
+            self._check_completed_leaf_cmd("grep -q foo bar", kind="command", ev_class="execution_result"),
+            validate_plan.EXIT_EVIDENCE,
+        )
+
 if __name__ == "__main__":
     unittest.main()
