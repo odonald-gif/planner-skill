@@ -11,12 +11,14 @@
     "status",
     "contract_version",
     "contract_sha256",
+    "requirements",
+    "amendments",
     "nodes",
     "leaf_ids",
     "integration_node_id"
   ],
   "properties": {
-    "schema_version": {"const": 4},
+    "schema_version": {"const": 5},
     "mode": {"enum": ["full", "minimal", "quick", "deep"]},
     "goal": {"type": "string"},
     "plan_dir": {"type": "string"},
@@ -33,7 +35,12 @@
     },
     "status": {"enum": ["planning", "review_gate", "executing", "blocked", "done"]},
     "contract_version": {"type": "integer", "minimum": 1},
-    "contract_sha256": {"type": ["string", "null"]},
+    "contract_sha256": {
+      "anyOf": [
+        {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    },
     "validator_path": {
       "anyOf": [
         {
@@ -62,16 +69,209 @@
     "queue": {"type": "array", "items": {"type": "string"}},
     "leaf_ids": {"type": "array", "items": {"type": "string"}},
     "integration_node_id": {"type": ["string", "null"]},
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/requirement"}
+    },
     "decisions": {
       "type": "array",
       "items": {"$ref": "#/$defs/decision_register_entry"}
     },
+    "approval": {
+      "anyOf": [{"$ref": "#/$defs/approval"}, {"type": "null"}]
+    },
+    "review": {
+      "anyOf": [{"$ref": "#/$defs/review"}, {"type": "null"}]
+    },
+    "amendments": {"$ref": "#/$defs/amendments"},
     "nodes": {
       "type": "object",
       "additionalProperties": {"$ref": "#/$defs/node"}
     }
   },
   "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "checklist_item": {"enum": ["PASS", "FAIL", "UNVERIFIED"]},
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completeness",
+        "correctness",
+        "functional_gaps",
+        "standards",
+        "regression_risk",
+        "robustness",
+        "architectural_gaps",
+        "verify_quality"
+      ],
+      "properties": {
+        "completeness": {"$ref": "#/$defs/checklist_item"},
+        "correctness": {"$ref": "#/$defs/checklist_item"},
+        "functional_gaps": {"$ref": "#/$defs/checklist_item"},
+        "standards": {"$ref": "#/$defs/checklist_item"},
+        "regression_risk": {"$ref": "#/$defs/checklist_item"},
+        "robustness": {"$ref": "#/$defs/checklist_item"},
+        "architectural_gaps": {"$ref": "#/$defs/checklist_item"},
+        "verify_quality": {"$ref": "#/$defs/checklist_item"}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "severity", "message"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "severity": {"enum": ["blocker", "warning", "info"]},
+        "checklist_id": {"type": "string"},
+        "message": {"type": "string", "minLength": 1}
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "required": ["id", "text", "priority", "node_ids"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "not": {"pattern": "\\.\\."}
+        },
+        "text": {"type": "string", "minLength": 1},
+        "priority": {"enum": ["must", "should", "could"]},
+        "node_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": ["approved", "content_sha256", "approved_by", "approved_at"],
+      "properties": {
+        "approved": {"type": "boolean"},
+        "content_sha256": {"$ref": "#/$defs/sha256"},
+        "approved_by": {"type": "string", "minLength": 1},
+        "approved_at": {"type": "string", "minLength": 1},
+        "contract_sha256": {
+          "anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]
+        },
+        "notes": {"type": "string"}
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "required",
+        "state",
+        "in_progress",
+        "content_sha256",
+        "attempts",
+        "max_attempts",
+        "checklist",
+        "findings"
+      ],
+      "properties": {
+        "required": {"type": "boolean"},
+        "state": {"enum": ["PENDING", "FAIL", "PASS", "PASS-WITH-WARNINGS", "WAIVED_DEGRADED"]},
+        "in_progress": {"type": "boolean"},
+        "content_sha256": {
+          "anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]
+        },
+        "reviewer_id": {"type": ["string", "null"]},
+        "reviewer_context": {
+          "anyOf": [
+            {"enum": ["fresh", "same_context_degraded"]},
+            {"type": "null"}
+          ]
+        },
+        "degraded_mode_approved": {"type": "boolean"},
+        "degraded_reason": {"type": "string"},
+        "degraded_approved_by": {"type": "string"},
+        "attempts": {"type": "integer", "minimum": 0},
+        "max_attempts": {"type": "integer", "minimum": 1, "maximum": 10},
+        "started_at": {"type": ["string", "null"]},
+        "completed_at": {"type": ["string", "null"]},
+        "verdict_summary": {"type": "string"},
+        "findings": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/finding"}
+        },
+        "checklist": {"$ref": "#/$defs/checklist"}
+      }
+    },
+    "amendment_entry": {
+      "type": "object",
+      "required": ["id", "recorded_at", "tier", "summary", "content_sha256"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "recorded_at": {"type": "string", "minLength": 1},
+        "tier": {"enum": ["additive", "breaking"]},
+        "summary": {"type": "string", "minLength": 1},
+        "content_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "amendments": {
+      "type": "object",
+      "required": [
+        "count",
+        "decomposition_threshold",
+        "hard_stop",
+        "decomposition_recorded",
+        "decomposition_note",
+        "history"
+      ],
+      "properties": {
+        "count": {"type": "integer", "minimum": 0},
+        "decomposition_threshold": {"type": "integer", "minimum": 1, "maximum": 5},
+        "hard_stop": {"type": "integer", "minimum": 2, "maximum": 6},
+        "decomposition_recorded": {"type": "boolean"},
+        "decomposition_note": {"type": "string"},
+        "history": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/amendment_entry"}
+        }
+      }
+    },
+    "verification_record": {
+      "type": "object",
+      "required": [
+        "recorded_by",
+        "node_id",
+        "command",
+        "cmd_sha256",
+        "exit_status",
+        "outcome",
+        "git_head",
+        "git_dirty",
+        "checked_at",
+        "stdout_sha256",
+        "stderr_sha256",
+        "record_sha256"
+      ],
+      "properties": {
+        "recorded_by": {"const": "planner-verify-harness/v5"},
+        "node_id": {"type": "string", "minLength": 1},
+        "command": {"type": "string"},
+        "cmd_sha256": {"$ref": "#/$defs/sha256"},
+        "exit_status": {"type": ["integer", "null"]},
+        "outcome": {"enum": ["PASS", "FAIL"]},
+        "git_head": {
+          "anyOf": [
+            {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            {"type": "null"}
+          ]
+        },
+        "git_dirty": {"type": ["boolean", "null"]},
+        "checked_at": {"type": "string", "minLength": 1},
+        "stdout_sha256": {"$ref": "#/$defs/sha256"},
+        "stderr_sha256": {"$ref": "#/$defs/sha256"},
+        "stdout_tail": {"type": "string"},
+        "stderr_tail": {"type": "string"},
+        "record_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
     "spec": {
       "type": "object",
       "required": ["inputs", "outputs", "interfaces", "steps", "edge_cases", "definition_of_done"],
@@ -112,7 +312,10 @@
         "checked_at": {"type": ["string", "null"]},
         "command": {"type": ["string", "null"]},
         "fields": {"type": "object"},
-        "notes": {"type": "string"}
+        "notes": {"type": "string"},
+        "verification_record": {
+          "anyOf": [{"$ref": "#/$defs/verification_record"}, {"type": "null"}]
+        }
       }
     },
     "decision": {
@@ -140,7 +343,7 @@
     },
     "node": {
       "type": "object",
-      "required": ["id", "title", "depth", "parent", "children", "status", "depends_on", "reads", "writes", "verify"],
+      "required": ["id", "title", "depth", "parent", "children", "status", "depends_on", "reads", "writes", "verify", "requirement_ids"],
       "properties": {
         "id": {
           "type": "string",
@@ -157,6 +360,7 @@
         "reads": {"type": "array", "items": {"type": "string"}},
         "writes": {"type": "array", "items": {"type": "string"}},
         "depends_on": {"type": "array", "items": {"type": "string"}},
+        "requirement_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
         "research": {"type": "string"},
         "spec": {"anyOf": [{"$ref": "#/$defs/spec"}, {"type": "null"}]},
         "verify": {"$ref": "#/$defs/verify"},
@@ -175,6 +379,12 @@
         "required": ["spec"],
         "properties": {
           "spec": {"$ref": "#/$defs/spec"},
+          "requirement_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string"}
+          },
           "verify": {
             "required": ["kind", "cmd", "evidence_mode", "evidence_class", "required_fields"],
             "properties": {

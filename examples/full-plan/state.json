@@ -1,37 +1,81 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "mode": "full",
   "goal": "Add and validate a greeting function",
   "plan_dir": "examples/full-plan",
-  "limits": {"max_depth": 3, "max_nodes": 10, "max_leaves": 10, "max_tokens": 5000},
+  "limits": {
+    "max_depth": 3,
+    "max_nodes": 10,
+    "max_leaves": 10,
+    "max_tokens": 5000
+  },
   "status": "review_gate",
   "contract_version": 1,
-  "contract_sha256": null,
+  "contract_sha256": "69523e6bf2708ee4ac3e3c88c56fa70cbd07ca9a9766f593ea4d5078c99255f4",
   "validator_path": null,
   "validator_sha256": null,
   "base_commit": null,
   "working_tree_dirty_at_plan": false,
   "git_execution_mode": "none",
   "queue": [],
-  "leaf_ids": ["n1", "n2"],
+  "leaf_ids": [
+    "n1",
+    "n2"
+  ],
   "integration_node_id": "n2",
+  "requirements": [
+    {
+      "id": "REQ-1",
+      "text": "Provide an importable greet(name: str) -> str function.",
+      "priority": "must",
+      "node_ids": [
+        "n1"
+      ]
+    },
+    {
+      "id": "REQ-2",
+      "text": "Verify greet end-to-end with representative and empty-string inputs.",
+      "priority": "must",
+      "node_ids": [
+        "n2"
+      ]
+    }
+  ],
   "decisions": [],
+  "approval": null,
+  "review": null,
+  "amendments": {
+    "count": 0,
+    "decomposition_threshold": 5,
+    "hard_stop": 6,
+    "decomposition_recorded": false,
+    "decomposition_note": "",
+    "history": []
+  },
   "nodes": {
     "n0": {
       "id": "n0",
       "title": "Greeting feature",
       "depth": 0,
       "parent": null,
-      "children": ["n1", "n2"],
+      "children": [
+        "n1",
+        "n2"
+      ],
       "status": "split",
       "file": null,
       "symbol": "",
       "reads": [],
       "writes": [],
       "depends_on": [],
+      "requirement_ids": [],
       "research": "Repository has no existing greeting module.",
       "spec": null,
-      "verify": {"kind": "manual", "cmd": "", "deferred_to": null},
+      "verify": {
+        "kind": "manual",
+        "cmd": "",
+        "deferred_to": null
+      },
       "evidence": null,
       "decision": null,
       "result": "",
@@ -47,16 +91,34 @@
       "file": "src/greet.py",
       "symbol": "greet",
       "reads": [],
-      "writes": ["src/greet.py"],
+      "writes": [
+        "src/greet.py"
+      ],
       "depends_on": [],
+      "requirement_ids": [
+        "REQ-1"
+      ],
       "research": "No existing implementation was found.",
       "spec": {
-        "inputs": ["name: str"],
-        "outputs": ["str containing the name"],
-        "interfaces": ["export greet(name: str) -> str"],
-        "steps": ["Create the module", "Implement greet"],
-        "edge_cases": ["Empty names return a stable greeting"],
-        "definition_of_done": ["Function is importable and returns a greeting containing the name"]
+        "inputs": [
+          "name: str"
+        ],
+        "outputs": [
+          "str containing the name"
+        ],
+        "interfaces": [
+          "export greet(name: str) -> str"
+        ],
+        "steps": [
+          "Create the module",
+          "Implement greet"
+        ],
+        "edge_cases": [
+          "Empty names return a stable greeting"
+        ],
+        "definition_of_done": [
+          "Function is importable and returns a greeting containing the name"
+        ]
       },
       "verify": {
         "kind": "command",
@@ -64,7 +126,11 @@
         "deferred_to": "n2",
         "evidence_mode": "executable",
         "evidence_class": "execution_result",
-        "required_fields": ["command", "exit_code", "summary"]
+        "required_fields": [
+          "command",
+          "exit_code",
+          "summary"
+        ]
       },
       "evidence": null,
       "decision": null,
@@ -80,17 +146,37 @@
       "status": "atomic",
       "file": null,
       "symbol": "",
-      "reads": ["src/greet.py"],
+      "reads": [
+        "src/greet.py"
+      ],
       "writes": [],
-      "depends_on": ["n1"],
+      "depends_on": [
+        "n1"
+      ],
+      "requirement_ids": [
+        "REQ-2"
+      ],
       "research": "Terminal checkpoint for the example plan.",
       "spec": {
-        "inputs": ["completed n1"],
-        "outputs": ["passing integration result"],
-        "interfaces": ["greet(name: str)"],
-        "steps": ["Import greet", "Check representative and empty-name results"],
-        "edge_cases": ["Empty string input returns a stable non-empty greeting"],
-        "definition_of_done": ["Integration command passes with exit status 0"]
+        "inputs": [
+          "completed n1"
+        ],
+        "outputs": [
+          "passing integration result"
+        ],
+        "interfaces": [
+          "greet(name: str)"
+        ],
+        "steps": [
+          "Import greet",
+          "Check representative and empty-name results"
+        ],
+        "edge_cases": [
+          "Empty string input returns a stable non-empty greeting"
+        ],
+        "definition_of_done": [
+          "Integration command passes with exit status 0"
+        ]
       },
       "verify": {
         "kind": "command",
@@ -98,7 +184,11 @@
         "deferred_to": null,
         "evidence_mode": "executable",
         "evidence_class": "execution_result",
-        "required_fields": ["command", "exit_code", "summary"]
+        "required_fields": [
+          "command",
+          "exit_code",
+          "summary"
+        ]
       },
       "evidence": null,
       "decision": null,

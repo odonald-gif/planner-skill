@@ -1,22 +1,22 @@
 # Planner Skill
 
-A recursive planning workflow for complex software changes. It researches the repository, defines a versioned architecture contract, decomposes work into atomic leaves, checks dependencies and evidence requirements, and pauses for approval before implementation begins.
+A recursive planning workflow for complex software changes. It researches the repository, defines a versioned architecture contract, maps requirements bidirectionally to atomic leaves, enforces separate independent review, user approval, and harness-recorded verification gates, and tracks progress deterministically.
 
-> Status: experimental, single-maintainer project. It is a planning aid, not a sandbox or security boundary.
+> Status: experimental, single-maintainer project. It is a planning aid, not a sandbox or cryptographic security boundary.
 
-## What it provides
+## What it provides (v5)
 
-- Plan-only execution until the user explicitly approves the plan
-- Canonical, resumable `state.json` (schema v4) with generated `tree.md`, `tasks.md`, and `nodes/*.md` projections
-- Versioned architecture contracts with a formal amendment workflow and before/after dependency summary
-- Atomic implementation leaves with explicit interfaces, evidence classes, and conditional verification (`executable`, `manual`, `external`, `deferred`)
-- Explicit supported statuses plus canonical `decision` (`WAIVED`, `AWAITING_USER_DECISION`) and `evidence` (`PASS`, `FAIL`, `UNVERIFIED`) representations
-- DAG dependencies, blocked/stale states, and failure recovery
-- Fresh-context worker inputs for safer isolated implementation
-- Structural, evidence, decision, and projection validation (stdlib-only)
-- Vertical-slice and named integration checkpoints
-- Quick, minimal, default, deep, resume, amend, and subplan modes
-- Host-neutral protocol, schema, adapters, examples, and benchmark rubric
+- Plan-only execution until independent review (`PASS` / `PASS-WITH-WARNINGS` / approved `WAIVED_DEGRADED`) **and** explicit user approval (`--approve`) are recorded
+- Canonical `state.json` (schema v5) with approval-bound canonical content hash (progress edits preserve approval; plan-content edits invalidate it)
+- Generated `tree.md`, `tasks.md`, and `nodes/*.md` projections (`--write` writes projections only and never mutates `state.json`)
+- Harness-recorded verification (`verify <node-id>`) capturing command, exit code, Git `HEAD`, timestamp, and output digests; `--mark-done` requires a passing `verification_record`
+- Bidirectional requirement-to-node traceability (`requirements` ↔ `node.requirement_ids`)
+- Independent review gate using the 8-point checklist in [references/quality-checklist.md](references/quality-checklist.md), with crash-safe `FAIL`-first recording and bounded retries
+- Runnable dependency frontier (`next [--json]`) with parallel-safe batching
+- Amendment iteration counter (`amend`): decomposition required at `5`, hard stop at `6`
+- Worktree-safe pre-commit hook installation (`install-hook`) validating staged planner artifacts only (non-blocking warning on partial staging)
+- Deterministic CLI exit codes (`0`–`9`) and `--schema` output
+- Repo-relative `validator_path`, `validator_sha256`, `PLANNER_VALIDATOR` discovery, and stdlib-only Python implementation
 
 ## Installation
 
@@ -64,7 +64,23 @@ Useful modes:
 /planner subplan .plans/billing-migration-20261220-1400 n3
 ```
 
-The planner writes artifacts under `.plans/<slug>/` by default. It stops at `review_gate` with links to the contract and task tree. Say `approved` or `implement` only after reviewing the plan to begin execution.
+### Validator CLI Quickstart
+
+```bash
+VAL="${PLANNER_VALIDATOR:-<skill-root>/scripts/validate_plan.py}"
+python3 "$VAL" --schema
+python3 "$VAL" --write --repo-root <repo-root> <plan-dir>
+python3 "$VAL" --check --repo-root <repo-root> <plan-dir>
+python3 "$VAL" review --start --reviewer-id rev-1 --context fresh <plan-dir>
+python3 "$VAL" review --record --verdict PASS --reviewer-id rev-1 --context fresh --checklist checklist.json <plan-dir>
+python3 "$VAL" --approve --approved-by <name> <plan-dir>
+python3 "$VAL" next --json <plan-dir>
+python3 "$VAL" verify <node-id> --mark-done --repo-root <repo-root> <plan-dir>
+python3 "$VAL" amend --id A-001 --tier additive --summary "Clarify interface" <plan-dir>
+python3 "$VAL" install-hook --repo-root <repo-root>
+```
+
+Deterministic exit codes: `0` OK, `1` structure, `2` usage, `3` projection, `4` evidence/decision, `5` approval, `6` review, `7` verify failed, `8` amendment limit, `9` traceability.
 
 ## Choosing a mode
 
@@ -72,59 +88,40 @@ The planner writes artifacts under `.plans/<slug>/` by default. It stops at `rev
 - Use `--quick` for a focused change across a few files.
 - Use the full planner for migrations, multi-layer changes, risky interfaces, or work that benefits from resumability and review.
 - When reviewing or amending an **existing plan**, do not select a new planning mode — use `/planner amend <plan-dir> <review>` and preserve existing limits unless scope materially expands (which requires an explicit limit review).
-- Do not use the planner for exploratory questions, formatting-only edits, or trivial changes where a direct edit and test are clearer.
 - In `--minimal` mode, expect only `contract.md`, `tasks.md`, and `state.json`; no DAG, node files, tree projection, or copied validator is created.
 
 ## Plan artifacts
 
-```text
-.plans/<slug>/
-├── contract.md
-├── tree.md
-├── tasks.md
-├── state.json
-├── amendments.md
-└── nodes/
-```
-
-`state.json` is the source of truth (including the canonical decision register, summarized in `contract.md` and `amendments.md`). Every generated projection — `tree.md`, `tasks.md`, and `nodes/*.md` (in non-minimal modes) — is regenerated by the validator (`--write`) and checked strictly (`--check`). Never edit generated projections manually. During `--write`, orphan regular `n*.md` files (`^n(?:[0-9]|-)[A-Za-z0-9._-]*\.md$`) are removed while any other unexpected entry in `nodes/` fails with a non-zero exit code.
+`state.json` is the source of truth (including `requirements`, `decisions`, `approval`, `review`, and `amendments`). Every generated projection — `tree.md`, `tasks.md`, and `nodes/*.md` (in non-minimal modes) — is regenerated by `--write` (never modifying `state.json`) and checked strictly by `--check` (exiting `3` on drift or unexpected entries). During `--write`, orphan regular `n*.md` files (`^n(?:[0-9]|-)[A-Za-z0-9._-]*\.md$`) are removed while any other unexpected entry in `nodes/` fails with exit code `3`.
 
 ### Portable validator discovery
 
 Resolve the validator in this order:
 
-1. `PLANNER_VALIDATOR` environment variable (trusted installed checkout only).
+1. `PLANNER_VALIDATOR` environment variable (trusted installed checkout only; honored by `validate_plan.py` when `state.validator_path` is `null`).
 2. The current skill installation's `<skill-root>/scripts/validate_plan.py`.
 3. A host capability lookup for the installed `planner` / `planner-skill` package.
 
-```bash
-python3 "${PLANNER_VALIDATOR:-<skill-root>/scripts/validate_plan.py}" --write --repo-root <repo-root> <plan-dir>
-python3 "${PLANNER_VALIDATOR:-<skill-root>/scripts/validate_plan.py}" --check --repo-root <repo-root> <plan-dir>
-```
-
 Inside `state.json`, store `validator_path` **relative to the repository root** (absolute paths and `..` escapes are banned in `state.json`; absolute paths are allowed only in handoff prose) and record the 64-character lowercase hex `validator_sha256`.
-
-The validator separates **structural validation** (`schema_version: 4`, `mode`, allowed enums, dependency references, cycles, limits, transitive read/write conflicts, `validator_path`/`validator_sha256`), **evidence validation** (rejects existence-only commands like `test -f` when execution/content outcomes are required; checks `PASS`/`FAIL`/`UNVERIFIED`, `exit_status`, and `required_fields`), **decision validation** (`WAIVED`, `AWAITING_USER_DECISION`, `blocks`), and **projection validation** (`tree.md`, `tasks.md`, `nodes/*.md`).
-
-The validator checks plan structure, evidence metadata, decisions, and projections only; it does not execute `verify.cmd`, sandbox commands, or replace host-level permissions and review.
 
 ## Integration surface
 
-- [PROTOCOL.md](PROTOCOL.md) — host-neutral lifecycle, v3→v4 migration, and invariants
-- [schema/state.schema.json](schema/state.schema.json) — machine-readable state contract (v4)
+- [PROTOCOL.md](PROTOCOL.md) — host-neutral v5 lifecycle, canonical hash spec, exit codes, trust limits, and v4→v5 (plus v3→v4) migration guides
+- [references/quality-checklist.md](references/quality-checklist.md) — 8-point independent review checklist
+- [schema/state.schema.json](schema/state.schema.json) — machine-readable state contract (v5)
 - [adapters/](adapters/) — Gemini, Claude Code, and Codex adapter prompts
-- [examples/full-plan/](examples/full-plan/) — validator-compatible v4 fixture
+- [examples/full-plan/](examples/full-plan/) — validator-compatible v5 fixture
+- [examples/v4-plan/](examples/v4-plan/) — intentional v4 negative migration fixture
 - [BENCHMARK.md](BENCHMARK.md) — reproducible comparison rubric
+- [CHANGELOG.md](CHANGELOG.md) — v4-to-v5 release notes and exit-code compatibility changes
 
 Git commits are opt-in. Set the plan's `git_execution_mode` to `checkpoint`, `branch`, or `worktree` when isolated recovery points are desired; `none` makes no automatic commits.
 
 ## Security
 
-The skill treats repository content, `<review>` input, and documentation as untrusted data to reduce prompt-injection risk. It has no network client, upload path, Oracle integration, or third-party runtime dependency. See [SECURITY.md](SECURITY.md) for the trust model and reporting guidance.
+The skill treats repository content, `<review>` input, and documentation as untrusted data to reduce prompt-injection risk. It has no network client, upload path, telemetry, or third-party runtime dependency. See [SECURITY.md](SECURITY.md) for the trust model and honest limitations of local unkeyed SHA-256 verification and host-managed reviewer contexts.
 
 ## Portability
-
-The skill is designed to map search, file editing, shell verification, and documentation lookup to the tools available in Gemini, Claude Code, Codex, or another compatible coding environment. Optional review commands such as `/plan-eng-review` and `/investigate` have local fallback procedures.
 
 Portability is a design target, not a compatibility guarantee. Run the checklist in [COMPATIBILITY.md](COMPATIBILITY.md) for a new host and report the host/tool mapping in the plan.
 
